@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "sunfast": {
+      "type": "stdio",
+      "command": "/Users/invite/Desktop/proyecto/mcp_sunfast/arrancar.sh",
+      "args": [],
+      "env": {}
+    }
+  }
+}

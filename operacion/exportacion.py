@@ -82,7 +82,7 @@ def _nombre_empresa(viaje) -> str:
     ).first() or ""
 
 
-def _fila_viaje(viaje, con_internos: bool) -> dict:
+def serializar_viaje(viaje, con_internos: bool) -> dict:
     fila = {
         "folio": viaje.folio,
         "empresa": _nombre_empresa(viaje),
@@ -123,7 +123,7 @@ def exportar_json(user, incluir_documentos: bool = True) -> str:
 
     salida = []
     for viaje in viajes:
-        fila = _fila_viaje(viaje, con_internos=con_internos)
+        fila = serializar_viaje(viaje, con_internos=con_internos)
 
         # Los campos vacíos se omiten en JSON: un null explícito es más
         # ruidoso de leer y de editar que la ausencia de la clave.
@@ -180,7 +180,7 @@ def exportar_viajes_csv(user) -> str:
     escritor.writeheader()
 
     for viaje in viajes:
-        fila = _fila_viaje(viaje, con_internos=con_internos)
+        fila = serializar_viaje(viaje, con_internos=con_internos)
         fila[COLUMNA_ACCION] = ""
         escritor.writerow(fila)
 

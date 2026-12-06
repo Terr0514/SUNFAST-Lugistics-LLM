@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'ingest',
     'operacion',
+    'mcp_sunfast',
 ]
 
 MEDIA_URL = 'media/'

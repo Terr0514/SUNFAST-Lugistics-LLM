@@ -32,3 +32,6 @@ db.sqlite3-journal
 .idea/
 .vscode/
 *.swp
+
+# Sesión del MCP (nunca se versiona: contiene un token)
+.sunfast/

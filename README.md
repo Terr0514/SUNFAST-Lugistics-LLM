@@ -143,11 +143,91 @@ errores, y los guarda en `Dataset` / `Record` con un `JSONField`.
 uv run python manage.py runserver   # luego abre http://127.0.0.1:8000/subir/
 ```
 
+## Servidor MCP
+
+Expone los viajes, el catálogo de tarifas y el análisis de márgenes a Claude,
+con la misma separación de roles que la web.
+
+### Puesta en marcha
+
+```sh
+uv run python -m mcp_sunfast login     # 1. iniciar sesión (una vez)
+claude                                 # 2. arrancar Claude Code aquí
+```
+
+El comando de login pide usuario y contraseña, y guarda un **token firmado**
+en `~/.sunfast/sesion.json` con permisos `0600`. Dura **12 horas**.
+
+Sin sesión válida, el servidor MCP **no arranca**: el proceso termina con un
+mensaje claro en vez de servir herramientas que no pueden funcionar.
+
+```sh
+uv run python -m mcp_sunfast estado    # ver la sesión activa
+uv run python -m mcp_sunfast salir     # cerrarla
+```
+
+### Por qué el login es un comando previo y no una herramienta
+
+Es la decisión de diseño principal, y conviene tenerla clara.
+
+Un `iniciar_sesion(usuario, contrasena)` como herramienta MCP **no sería una
+barrera**: la contraseña quedaría escrita en el historial de la conversación,
+y cualquier texto malicioso que llegara al modelo podría invocarla igual que
+cualquier otra herramienta. Además, "autenticado" sería un estado global que
+el modelo podría intentar tocar.
+
+Aquí la credencial se escribe en un archivo que **el modelo nunca ve**, y la
+comprobación ocurre **antes de que exista conversación**. La especificación de
+MCP coincide: con transporte *stdio* las credenciales se toman del entorno,
+no de OAuth (que aplica a HTTP).
+
+El token además:
+- Va firmado con `SECRET_KEY`: alterarlo lo invalida.
+- **Se revoca solo** si el usuario cambia su contraseña (lleva dentro una
+  huella de su sesión de autenticación).
+- Caduca a las 12 horas.
+
+### Herramientas
+
+| Herramienta | Qué hace | ¿Cliente? |
+|---|---|---|
+| `quien_soy` | Identidad y permisos de la sesión | sí |
+| `buscar_viajes` | Busca por empresa, estado, ruta o folio | solo lo suyo |
+| `obtener_viaje` | Detalle de un viaje con sus documentos | solo lo suyo |
+| `analizar_margenes` | Viajes por debajo del margen objetivo | no |
+| `listar_catalogo` | Tarifas de proveedor con su vigencia | no |
+| `rutas_problematicas` | Rutas sin tarifa en el catálogo | no |
+| `crear_viaje` | Crea un viaje | sí (sin costos) |
+| `actualizar_viaje` | Modifica campos de un viaje | sí (sin costos) |
+
+**No existe `borrar_viaje`.** Borrar es irreversible y un despiste del modelo
+no debería poder destruir datos; para eso están la web y el comando de
+importación, donde tú ves el diff antes.
+
+### Aislamiento por rol
+
+El MCP aplica la **misma** barrera que la web: `Viaje.objects.visible_para()`.
+Es la misma función, no una copia — así no pueden divergir con el tiempo.
+
+| | Equipo | Cliente |
+|---|---|---|
+| Viajes visibles | todos | solo los de su empresa |
+| `proveedor` / `costo_proveedor` | sí | no |
+| Márgenes y utilidad | sí | no |
+| Documentos internos | sí | no |
+| Crear viaje para otra empresa | sí | no |
+| Fijar costo de proveedor | sí | no |
+
+La identidad se pasa **por parámetro** a cada herramienta, no se lee de un
+estado global: añadir una herramienta nueva obliga a decidir qué hace con el
+rol, en vez de heredar permisos por descuido.
+
 ## Pruebas
 
 ```sh
-uv run python manage.py test          # 69 pruebas
+uv run python manage.py test          # 159 pruebas en total
 uv run python manage.py test operacion -v 2
+uv run python manage.py test mcp_sunfast -v 2
 ```
 
 ## Notas
