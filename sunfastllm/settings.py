@@ -130,7 +130,26 @@ WSGI_APPLICATION = 'sunfastllm.wsgi.application'
 # Base de datos: Postgres si hay DATABASE_URL (lo que dan los servicios de
 # hosting), SQLite en local. SQLite sobre un disco efímero pierde todo al
 # reiniciar, así que en producción hace falta Postgres.
-DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+def _limpiar_url(valor: str) -> str:
+    """Quita espacios, saltos de línea y comillas alrededor de la URL.
+
+    Al pegar la cadena en un panel de hosting es fácil que queden comillas
+    envolventes. Con ellas, `urlparse` no reconoce el host, `HOST` queda vacío
+    y psycopg intenta conectar por el socket Unix local:
+
+        connection to server on socket "/var/run/postgresql/.s.PGSQL.5432"
+
+    Un mensaje que no apunta a la causa real. Esto lo evita.
+    """
+    limpio = (valor or '').strip()
+    # Hasta dos vueltas, por si quedara algo como "\"postgresql://...\""
+    for _ in range(2):
+        if len(limpio) >= 2 and limpio[0] == limpio[-1] and limpio[0] in ('"', "'"):
+            limpio = limpio[1:-1].strip()
+    return limpio
+
+
+DATABASE_URL = _limpiar_url(os.environ.get('DATABASE_URL', ''))
 
 if DATABASE_URL:
     import urllib.parse as _url

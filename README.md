@@ -207,91 +207,92 @@ importación, donde tú ves el diff antes.
 ### Conectar con Claude.ai (servidor remoto)
 
 Claude.ai **no puede** conectarse a un servidor local: conecta desde su nube
-(IPs `160.79.104.0/21`) y exige HTTPS público en el puerto **443**. Hace falta
-un túnel.
+(IPs `160.79.104.0/21`) y exige HTTPS público en el puerto **443**. Por eso el
+proyecto se despliega en Render, que da una URL pública con HTTPS.
 
 El modo remoto vive en `mcp_sunfast/server_http.py` y usa **Streamable HTTP**
 con autenticación por cabecera `Authorization: Bearer`. Cada usuario tiene su
 propio token, así que el aislamiento por rol se mantiene igual que en local.
 
-#### 1. Crear un token para el usuario
+```
+https://sunfastllm.onrender.com/mcp
+```
+
+#### 1. Desplegar
+
+Sigue la sección de despliegue más abajo. Necesitas Render (servicio web) y
+Neon (base de datos Postgres).
+
+#### 2. Crear el token
+
+El token necesita un usuario con perfil. En Render → **Shell** del servicio:
 
 ```sh
-uv run python manage.py mcp_tokens crear \
+# Ver qué usuarios hay y si tienen perfil
+python manage.py shell -c "
+from django.contrib.auth.models import User
+for u in User.objects.all():
+    p = getattr(u, 'perfil', None)
+    print(u.username, '|', p.get_rol_display() if p else 'SIN PERFIL')
+"
+
+# Si falta alguno, crearlos desde el JSON de dominio
+python manage.py crear_perfiles datos/dominio.json --contrasena 'la-que-elijas'
+
+# Crear el token
+python manage.py mcp_tokens crear \
     --usuario ops@equipo.example \
-    --etiqueta "Claude.ai de Operaciones"
+    --etiqueta "Claude.ai Equipo" \
+    --dias 0
 ```
 
 Imprime el token **una sola vez** (`sfk_...`). Se guarda solo su hash: si se
-pierde, hay que crear otro. Otros comandos:
+pierde, hay que crear otro. `--dias 0` = sin caducidad.
 
 ```sh
-uv run python manage.py mcp_tokens listar      # ver tokens y su último uso
-uv run python manage.py mcp_tokens revocar 4   # cortar el acceso al instante
+python manage.py mcp_tokens listar      # ver tokens y su último uso
+python manage.py mcp_tokens revocar 4   # cortar el acceso al instante
 ```
-
-#### 2. Levantar el servidor y el túnel
-
-`cloudflared` ya está en `bin/cloudflared` (binario oficial de Cloudflare,
-Team ID `68WVV388M8`). La primera vez hay que autenticarlo — **esto requiere
-tu navegador**:
-
-```sh
-./bin/cloudflared tunnel login
-```
-
-Para una prueba rápida, un túnel temporal (la URL cambia en cada arranque):
-
-```sh
-# terminal 1: el servidor
-uv run python -m mcp_sunfast.servir_http 8080
-
-# terminal 2: el túnel
-./bin/cloudflared tunnel --url http://127.0.0.1:8080
-```
-
-Para una URL fija, crear el túnel con nombre una vez:
-
-```sh
-./bin/cloudflared tunnel login
-./bin/cloudflared tunnel create sunfast
-./bin/cloudflared tunnel route dns sunfast mcp.tudominio.com
-
-# luego, cada vez:
-uv run python -m mcp_sunfast.servir_http 8080 &
-./bin/cloudflared tunnel run --url http://127.0.0.1:8080 sunfast
-```
-
-> **Aviso.** Mientras el túnel esté arriba, el servidor es accesible desde
-> internet. La única protección es el token. Ciérralo con Ctrl-C al terminar,
-> y revoca el token si sospechas que se filtró.
 
 #### 3. Añadirlo en Claude.ai
 
-En **Ajustes → Conectores → Añadir conector personalizado**, con la URL del
-túnel más `/mcp`:
+**Ajustes → Conectores → Añadir conector personalizado**:
 
-```
-https://mcp.tudominio.com/mcp
-```
+| Campo | Valor |
+|---|---|
+| URL | `https://sunfastllm.onrender.com/mcp` |
+| Acceso | **API key** (Claude lo llama *token estático*) |
 
-Como método de acceso, elige **API key** (Claude lo llama *token estático*) y
-pega el `sfk_...`. Disponible en todos los planes; los usuarios del plan Free
-tienen un límite de un conector.
-
-Se activa por conversación con el botón **+** → **Conectores**.
+Pega el `sfk_...`. Disponible en todos los planes; el plan Free permite un
+conector. Se activa por conversación con el botón **+** → **Conectores**.
 
 #### Comprobar que responde
 
 ```sh
-curl https://mcp.tudominio.com/mcp \
-  -H "Authorization: Bearer sfk_..." \
+curl https://sunfastllm.onrender.com/salud      # → {"estado":"ok","servicio":"sunfast"}
+
+curl -X POST https://sunfastllm.onrender.com/mcp \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+# → 401: el servidor está protegido y espera el token
 ```
 
-Sin el token, la respuesta debe ser **401**. La ruta `/salud` no exige
-autenticación y no devuelve datos.
+#### Modo local con túnel (alternativa)
+
+Para probar sin desplegar, `cloudflared` está en `bin/cloudflared`. La primera
+vez requiere tu navegador:
+
+```sh
+./bin/cloudflared tunnel login
+
+# terminal 1
+uv run python -m mcp_sunfast.servir_http 8080
+# terminal 2
+./bin/cloudflared tunnel --url http://127.0.0.1:8080
+```
+
+La URL del túnel temporal **cambia en cada arranque**, así que hay que volver a
+configurar el conector cada vez. Para uso continuado, Render es mejor opción.
 
 ### Aislamiento por rol
 
@@ -311,10 +312,92 @@ La identidad se pasa **por parámetro** a cada herramienta, no se lee de un
 estado global: añadir una herramienta nueva obliga a decidir qué hace con el
 rol, en vez de heredar permisos por descuido.
 
+## Despliegue
+
+Un solo servicio sirve las tres cosas:
+
+```
+/       la interfaz de Django (viajes, importar/exportar, admin)
+/mcp    el servidor MCP que consume Claude
+/salud  comprobación de vida, sin autenticación
+```
+
+Se debe a `sunfastllm/asgi_unificado.py`, que monta la web de Django dentro de
+la app del MCP. El plan gratuito de Render da **un** servicio web, así que las
+dos aplicaciones van juntas.
+
+### Servicios necesarios
+
+| | Qué | Por qué |
+|---|---|---|
+| **Render** | Web service, plan free | Da la URL pública con HTTPS |
+| **Neon** | Postgres, plan free | Sin caducidad (el Postgres de Render caduca a los 30 días) |
+
+### Variables de entorno
+
+Las cuatro primeras son obligatorias; Render las pide al crear el Blueprint
+(están marcadas `sync: false` en `render.yaml`, así que no van en el repo).
+
+| Variable | Qué es |
+|---|---|
+| `DJANGO_SECRET_KEY` | `python3 -c "import secrets; print(secrets.token_urlsafe(64))"` |
+| `DATABASE_URL` | La cadena de conexión de Neon |
+| `DJANGO_ALLOWED_HOSTS` | `sunfastllm.onrender.com` |
+| `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://sunfastllm.onrender.com` |
+| `SUNFAST_CONTRASENA_INICIAL` | Opcional. Si está, el arranque crea los usuarios solos |
+
+Opcionales, con valores por defecto razonables: `DJANGO_DEBUG` (`0` en
+producción), `DJANGO_SECURE_SSL` (`1`), `DJANGO_DB_SSLMODE` (`require`),
+`MARGEN_OBJETIVO` (`0.12`), `DJANGO_HSTS_SECONDS` (vacío = sin HSTS),
+`EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` /
+`EMAIL_USE_TLS` / `DEFAULT_FROM_EMAIL` (sin ellos, los avisos por correo se
+descartan en silencio), y `SUNFAST_SESION` / `SUNFAST_TOKEN` (solo para el modo
+stdio local).
+
+> **Sobre `DATABASE_URL`.** Pégala **sin comillas**: si el valor llega como
+> `"postgresql://..."`, Django no reconoce el host e intenta conectar por el
+> socket Unix local, con un error que no apunta a la causa:
+> `connection to server on socket "/var/run/postgresql/.s.PGSQL.5432"`.
+> El código ya tolera comillas y espacios, pero es mejor no ponerlas.
+
+### Primer despliegue
+
+1. Sube el repositorio a GitHub.
+2. Crea el proyecto en [Neon](https://console.neon.tech) y copia la cadena de
+   conexión (botón **Connect**).
+3. En [Render](https://render.com): **New → Blueprint** → elige el repositorio.
+4. Rellena las variables de la tabla.
+5. El arranque aplica migraciones y siembra `datos/dominio.json` si la base
+   está vacía.
+
+### Limitaciones del plan gratuito
+
+- **Render duerme el servicio** a los 15 min sin tráfico, y **Neon** a los 5.
+  La primera petición tras un rato tarda ~1 minuto. Para Claude, eso se ve como
+  un timeout; las siguientes van normales.
+- Va con **`--workers 1`** a propósito: el servidor MCP guarda el estado de las
+  sesiones en memoria del proceso. Con varios workers, una petición puede caer
+  en uno que no conoce la sesión. Para escalar habría que pasar a
+  `stateless_http=True` en `mcp_sunfast/server_http.py`.
+
+### Regenerar `requirements.txt`
+
+Si cambias las dependencias en `pyproject.toml`:
+
+```sh
+uv export --quiet --no-hashes --no-emit-project \
+          --format requirements-txt --extra produccion > requirements.txt
+```
+
+El `--extra produccion` es imprescindible: sin él se quedan fuera `psycopg`,
+`gunicorn` y `whitenoise`. Y el `--quiet` también: sin él, uv escribe
+`Resolved N packages` en el archivo y `pip install` lo lee como si fuera un
+paquete, abortando la instalación entera. Hay pruebas que lo verifican.
+
 ## Pruebas
 
 ```sh
-uv run python manage.py test          # 159 pruebas en total
+uv run python manage.py test          # 213 pruebas en total
 uv run python manage.py test operacion -v 2
 uv run python manage.py test mcp_sunfast -v 2
 ```
@@ -325,5 +408,5 @@ uv run python manage.py test mcp_sunfast -v 2
   el entorno con `uv sync`.
 - El margen objetivo vive en `settings.MARGEN_OBJETIVO`, configurable con la
   variable de entorno `MARGEN_OBJETIVO` (por defecto `0.12`).
-- Antes de desplegar: mueve `SECRET_KEY` a una variable de entorno, pon
-  `DEBUG = False` y configura `ALLOWED_HOSTS`.
+- La app `ingest` (cargador de CSV/JSON) exige sesión: es una herramienta
+  interna. Antes estaba abierta y cualquiera podía subir archivos.

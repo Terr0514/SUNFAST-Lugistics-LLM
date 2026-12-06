@@ -37,7 +37,9 @@ def config_con(database_url: str | None) -> dict:
     entorno = dict(os.environ)
     entorno["DJANGO_SETTINGS_MODULE"] = "sunfastllm.settings"
     entorno.pop("DATABASE_URL", None)
-    if database_url:
+    # `is not None` en vez de truthiness: hay que poder pasar cadenas que
+    # parecen vacías pero no lo son, como '""' o '   '.
+    if database_url is not None:
         entorno["DATABASE_URL"] = database_url
 
     codigo = (
@@ -120,3 +122,47 @@ class PostgresPoolerTests(TestCase):
         """Antes se ignoraba el query string y se perdían estos valores."""
         self.assertEqual(self.cfg["options"]["sslmode"], "require")
         self.assertEqual(self.cfg["options"]["channel_binding"], "require")
+
+
+class UrlsConRuidoTests(TestCase):
+    """La URL debe tolerar comillas y espacios al pegarla en un panel.
+
+    Regresion: un despliegue falló porque el valor llegó con comillas. Con
+    ellas `urlparse` no reconoce el host, `HOST` queda vacío y psycopg
+    intenta conectar por el socket Unix local:
+
+        connection to server on socket "/var/run/postgresql/.s.PGSQL.5432"
+
+    Un error que no apunta a la causa real, y que costó un rato de depuración.
+    """
+
+    def test_comillas_dobles(self):
+        cfg = config_con(f'"{NEON_DIRECTO}"')
+        self.assertEqual(cfg["engine"], "postgresql")
+        self.assertEqual(cfg["name"], "neondb")
+        self.assertIn("ep-cool-name-123456", cfg["host"])
+
+    def test_comillas_simples(self):
+        cfg = config_con(f"'{NEON_DIRECTO}'")
+        self.assertEqual(cfg["engine"], "postgresql")
+        self.assertEqual(cfg["name"], "neondb")
+
+    def test_espacios_y_saltos_de_linea(self):
+        cfg = config_con(f"\n   {NEON_DIRECTO}   \n")
+        self.assertEqual(cfg["engine"], "postgresql")
+        self.assertIn("ep-cool-name-123456", cfg["host"])
+
+    def test_comillas_con_espacios_dentro(self):
+        cfg = config_con(f'  "{NEON_DIRECTO}"  ')
+        self.assertEqual(cfg["engine"], "postgresql")
+        self.assertEqual(cfg["name"], "neondb")
+
+    def test_la_url_limpia_sigue_funcionando(self):
+        """El saneado no debe romper el caso normal."""
+        cfg = config_con(NEON_DIRECTO)
+        self.assertEqual(cfg["engine"], "postgresql")
+        self.assertEqual(cfg["user"], "neondb_owner")
+
+    def test_vacia_sigue_cayendo_a_sqlite(self):
+        cfg = config_con('""')
+        self.assertEqual(cfg["engine"], "sqlite3")

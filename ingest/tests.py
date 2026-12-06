@@ -2,6 +2,7 @@
 
 import io
 
+from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
 from django.urls import reverse
@@ -163,7 +164,40 @@ class LoadFileTests(TestCase):
         self.assertEqual(data["meta"], {"k": "v"})
 
 
+class RequiereSesionTests(TestCase):
+    """Sin sesión no se ve nada: es una herramienta interna.
+
+    Regresion: las tres vistas estuvieron sin `@login_required` en producción,
+    así que cualquiera podía listar los datasets, subir archivos de hasta
+    50 MB y ver cualquier dataset enumerando IDs.
+    """
+
+    def test_listado_exige_sesion(self):
+        respuesta = self.client.get(reverse("ingest:dataset_list"))
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertIn("/operacion/entrar/", respuesta["Location"])
+
+    def test_subida_exige_sesion(self):
+        upload = SimpleUploadedFile("d.csv", b"a\n1\n", "text/csv")
+        respuesta = self.client.post(reverse("ingest:upload"), {"archivo": upload})
+        self.assertEqual(respuesta.status_code, 302)
+        self.assertEqual(Dataset.objects.count(), 0, "No debe escribir sin sesión.")
+
+    def test_detalle_exige_sesion(self):
+        dataset = load_file(
+            SimpleUploadedFile("d.csv", b"a\n1\n", "text/csv")
+        ).dataset
+        respuesta = self.client.get(
+            reverse("ingest:dataset_detail", args=[dataset.pk])
+        )
+        self.assertEqual(respuesta.status_code, 302)
+
+
 class ViewTests(TestCase):
+    def setUp(self):
+        self.usuario = User.objects.create_user("ops", password="clave")
+        self.client.force_login(self.usuario)
+
     def test_listado_vacio(self):
         response = self.client.get(reverse("ingest:dataset_list"))
         self.assertEqual(response.status_code, 200)

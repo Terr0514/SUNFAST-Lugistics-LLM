@@ -59,6 +59,12 @@ services:
       - key: DJANGO_CSRF_TRUSTED_ORIGINS
         sync: false
 
+      # Contraseña para las cuentas que crea el arranque desde datos/dominio.json.
+      # Sin ella, los usuarios quedan sin perfil y no se puede entrar con ellos,
+      # ni crear tokens del MCP.
+      - key: SUNFAST_CONTRASENA_INICIAL
+        sync: false
+
       # --- Valores por defecto ---------------------------------------------
       - key: DJANGO_DEBUG
         value: "0"
