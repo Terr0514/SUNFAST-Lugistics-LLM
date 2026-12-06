@@ -27,9 +27,45 @@ echo "  ────────────────────────
 # Puerto: lo asigna el hosting. 8080 como respaldo en local.
 PORT="${PORT:-8080}"
 
+# --- Conexión para las tareas de configuración -------------------------------
+# Si DATABASE_URL apunta al pooler de Neon, se deriva la conexión directa.
+# El pooler (PgBouncer en modo transacción) no admite las operaciones que
+# Django necesita para migrar, y fallaría de forma intermitente.
+#
+# El pooler queda para el servidor, que es donde aporta: muchas conexiones
+# cortas. Las migraciones corren una vez al arrancar y no lo necesitan.
+URL_TAREAS=$("$PY" - <<'PYEOF'
+import os
+import urllib.parse as u
+
+url = os.environ.get("DATABASE_URL", "").strip()
+if "-pooler." not in url:
+    print(url)
+else:
+    p = u.urlparse(url)
+    # El host directo es el mismo sin el sufijo '-pooler'.
+    host = (p.hostname or "").replace("-pooler.", ".")
+    credenciales = p.username or ""
+    if p.password:
+        credenciales += f":{p.password}"
+    netloc = f"{credenciales}@{host}" if credenciales else host
+    if p.port:
+        netloc += f":{p.port}"
+    print(u.urlunparse(p._replace(netloc=netloc)))
+PYEOF
+)
+
+if [ -n "$URL_TAREAS" ] && [ "$URL_TAREAS" != "${DATABASE_URL:-}" ]; then
+    echo "  Pooler detectado: las migraciones usarán la conexión directa."
+fi
+
 # --- Migraciones -------------------------------------------------------------
 echo "  Aplicando migraciones..."
-"$PY" manage.py migrate --noinput
+if [ -n "$URL_TAREAS" ]; then
+    DATABASE_URL="$URL_TAREAS" "$PY" manage.py migrate --noinput
+else
+    "$PY" manage.py migrate --noinput
+fi
 
 # --- Datos de siembra --------------------------------------------------------
 # Solo en el primer arranque: si ya hay viajes, no se toca nada. Así un
@@ -45,7 +81,11 @@ print(Viaje.objects.count())
 if [ "$VIAJES" = "0" ]; then
     echo "  Base de datos vacía: cargando datos de ejemplo..."
     if [ -f datos/dominio.json ]; then
-        "$PY" manage.py importar_dominio datos/dominio.json
+        if [ -n "$URL_TAREAS" ]; then
+            DATABASE_URL="$URL_TAREAS" "$PY" manage.py importar_dominio datos/dominio.json
+        else
+            "$PY" manage.py importar_dominio datos/dominio.json
+        fi
     else
         echo "  Aviso: no se encuentra datos/dominio.json" >&2
     fi
@@ -59,8 +99,13 @@ fi
 # las cuentas; si no, se avisa y se sigue.
 if [ -n "${SUNFAST_CONTRASENA_INICIAL:-}" ]; then
     echo "  Creando perfiles de usuario..."
-    "$PY" manage.py crear_perfiles datos/dominio.json \
-        --contrasena "$SUNFAST_CONTRASENA_INICIAL"
+    if [ -n "$URL_TAREAS" ]; then
+        DATABASE_URL="$URL_TAREAS" "$PY" manage.py crear_perfiles datos/dominio.json \
+            --contrasena "$SUNFAST_CONTRASENA_INICIAL"
+    else
+        "$PY" manage.py crear_perfiles datos/dominio.json \
+            --contrasena "$SUNFAST_CONTRASENA_INICIAL"
+    fi
 else
     SIN_PERFIL=$("$PY" -c "
 import os, django

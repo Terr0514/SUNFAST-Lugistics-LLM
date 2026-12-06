@@ -136,6 +136,20 @@ if DATABASE_URL:
     import urllib.parse as _url
 
     _u = _url.urlparse(DATABASE_URL)
+
+    # Se respetan los parámetros del query string de la URL (Neon añade
+    # `sslmode=require` y `channel_binding=require`). Antes se ignoraban y se
+    # forzaba sslmode por defecto, lo que descartaba lo que pide el servidor.
+    _opciones = dict(_url.parse_qsl(_u.query))
+    _opciones.setdefault('sslmode', os.environ.get('DJANGO_DB_SSLMODE', 'require'))
+
+    # El pooler de Neon (host con `-pooler`) usa PgBouncer en modo
+    # transacción, que no soporta cursores del lado del servidor. Sin esto,
+    # las consultas fallan de forma intermitente y difícil de diagnosticar.
+    _es_pooler = '-pooler.' in (_u.hostname or '')
+    if _es_pooler:
+        _opciones['options'] = '-c search_path=public'
+
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
@@ -144,8 +158,14 @@ if DATABASE_URL:
             'PASSWORD': _u.password or '',
             'HOST': _u.hostname or '',
             'PORT': str(_u.port or ''),
-            'CONN_MAX_AGE': 600,
-            'OPTIONS': {'sslmode': os.environ.get('DJANGO_DB_SSLMODE', 'require')},
+            # Reconexión cada 5 min: Neon cierra las conexiones ociosas, y sin
+            # esto la primera consulta tras un rato falla.
+            'CONN_MAX_AGE': 300,
+            'CONN_HEALTH_CHECKS': True,
+            'OPTIONS': _opciones,
+            # Obligatorio con el pooler: PgBouncer en modo transacción no
+            # admite cursores con nombre.
+            'DISABLE_SERVER_SIDE_CURSORS': _es_pooler,
         }
     }
 else:
