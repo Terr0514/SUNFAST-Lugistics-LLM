@@ -1,0 +1,73 @@
+# Configuración de despliegue en Render (plan gratuito).
+#
+# Un solo servicio web sirve las dos cosas:
+#   /       → la interfaz de Django
+#   /mcp    → el servidor MCP que consume Claude
+#
+# Puesta en marcha:
+#   1. Sube el repositorio a GitHub.
+#   2. En Render: New → Blueprint → elige el repositorio.
+#   3. Rellena las variables marcadas con `sync: false` (te las pedirá Render).
+#   4. Crea la base de datos en Neon y pega su DATABASE_URL.
+#
+# Los valores `sync: false` NO van en el repositorio a propósito: son
+# secretos, y el repo puede ser público.
+
+services:
+  - type: web
+    name: sunfastllm
+    runtime: python
+    plan: free
+    region: oregon
+    branch: main
+    buildCommand: |
+      pip install --upgrade pip
+      pip install -r requirements.txt
+      python manage.py collectstatic --noinput
+    startCommand: sh scripts/arranque_produccion.sh
+    healthCheckPath: /salud
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.18"
+
+      # --- Secretos: los rellenas en el panel de Render ---------------------
+      # Genera la clave con:
+      #   python -c "import secrets; print(secrets.token_urlsafe(64))"
+      - key: DJANGO_SECRET_KEY
+        sync: false
+
+      # Cadena de conexión de Neon (u otro Postgres gestionado).
+      # El Postgres gratuito de Render caduca a los 30 días; el de Neon, no.
+      - key: DATABASE_URL
+        sync: false
+
+      # Dominio que te asigne Render, p. ej. sunfastllm.onrender.com
+      - key: DJANGO_ALLOWED_HOSTS
+        sync: false
+
+      # El mismo dominio con esquema, p. ej. https://sunfastllm.onrender.com
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        sync: false
+
+      # --- Valores por defecto ---------------------------------------------
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: DJANGO_SECURE_SSL
+        value: "1"
+      - key: DJANGO_DB_SSLMODE
+        value: require
+      - key: MARGEN_OBJETIVO
+        value: "0.12"
+
+# Nota sobre el plan gratuito de Render:
+#
+# · El servicio se duerme tras 15 minutos sin tráfico. La primera petición
+#   después tarda ~1 minuto en responder. Para Claude, eso se ve como un
+#   timeout en la primera llamada; las siguientes van normales.
+# · El disco es efímero: nada de lo que se escriba en el sistema de archivos
+#   sobrevive a un reinicio. Por eso la base de datos va en Neon, no en el
+#   SQLite local.
+# · Ejecuta UN solo worker (`--workers 1` en el script de arranque). El
+#   servidor MCP guarda el estado de las sesiones en memoria del proceso; con
+#   varios workers, una petición puede caer en un worker que no conoce la
+#   sesión y fallar. Para escalar habría que pasar a `stateless_http=True`.

@@ -53,19 +53,26 @@ _usuario_actual: contextvars.ContextVar = contextvars.ContextVar(
 
 
 class AutenticacionMiddleware(BaseHTTPMiddleware):
-    """Exige un token válido en cada petición y resuelve el usuario.
+    """Exige un token válido y resuelve el usuario de la petición.
 
-    Se implementa como middleware de Starlette (y no con el `TokenVerifier`
+    Se implementa como middleware de Starlette (y no con el ``TokenVerifier``
     del SDK) porque Claude.ai usa un **token estático**: no hay servidor OAuth
-    que descubrir, así que el flujo de descubrimiento de OAuth sobra. Lo que
-    hace falta es exactamente esto: leer una cabecera y validarla.
+    que descubrir, así que el flujo de descubrimiento sobra. Lo que hace falta
+    es leer una cabecera y validarla.
+
+    Importante: solo protege las rutas del MCP. Cuando esta app se monta
+    junto a la web de Django (``sunfastllm/asgi_unificado.py``), el middleware
+    se aplica a *todo* el ASGI, así que sin el filtro de ``RUTAS_PROTEGIDAS``
+    la web entera —incluido ``/admin/``— devolvería 401.
     """
 
-    #: Rutas que no exigen autenticación.
-    RUTAS_ABIERTAS = ("/salud",)
+    #: Rutas del MCP que exigen token.
+    RUTAS_PROTEGIDAS = ("/mcp",)
 
     async def dispatch(self, request, call_next):
-        if request.url.path in self.RUTAS_ABIERTAS:
+        # Todo lo que no sea el MCP lo gestiona su propia aplicación, con su
+        # autenticación (sesiones de Django, en el caso de la web).
+        if not request.url.path.startswith(self.RUTAS_PROTEGIDAS):
             return await call_next(request)
 
         cabecera = request.headers.get("authorization", "")
