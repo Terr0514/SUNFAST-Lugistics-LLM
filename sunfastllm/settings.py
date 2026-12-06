@@ -200,8 +200,36 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# En desarrollo los correos se imprimen por consola; en producción se envían
+# por SMTP si hay configuración, y si no se descartan en silencio (mejor eso
+# que romper una petición por no poder mandar un aviso).
+if DEBUG:
+    MAILERS = {
+        'default': {'BACKEND': 'django.core.mail.backends.console.EmailBackend'},
+    }
+else:
+    # SMTP. Los parámetros van dentro de la entrada de MAILERS: desde Django
+    # 6.1 los ajustes EMAIL_* sueltos están prohibidos cuando MAILERS existe.
+    # Sin servidor configurado apunta a localhost:25, que en un contenedor no
+    # lleva a ninguna parte: el aviso se pierde sin romper la petición.
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+            'OPTIONS': {
+                'host': os.environ.get('EMAIL_HOST', 'localhost'),
+                'port': int(os.environ.get('EMAIL_PORT', '25')),
+                'username': os.environ.get('EMAIL_HOST_USER') or None,
+                'password': os.environ.get('EMAIL_HOST_PASSWORD') or None,
+                'use_tls': os.environ.get('EMAIL_USE_TLS', '0') == '1',
+                'fail_silently': True,
+            },
+        },
+    }
+    DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'sunfast@localhost')
+
+# HSTS: solo si el sitio se sirve siempre por HTTPS. Se activa con la
+# variable de entorno para no dejarlo puesto por accidente en local.
+if not DEBUG and os.environ.get('DJANGO_HSTS_SECONDS'):
+    SECURE_HSTS_SECONDS = int(os.environ['DJANGO_HSTS_SECONDS'])
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
