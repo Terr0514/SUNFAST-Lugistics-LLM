@@ -1,0 +1,67 @@
+{% extends "ingest/base.html" %}
+{% load dict_get %}
+
+{% block title %}{{ dataset.name }} · SunfastLLM{% endblock %}
+
+{% block content %}
+  <p class="meta"><a href="{% url 'ingest:dataset_list' %}">← Datasets</a></p>
+  <h1>{{ dataset.name }}</h1>
+  <p class="lead">
+    <span class="pill">{{ dataset.file_type }}</span>
+    {{ dataset.row_count }} filas ·
+    {{ columns|length }} columnas ·
+    subido el {{ dataset.created_at|date:"d/m/Y a las H:i" }}
+  </p>
+
+  <div class="card">
+    <h2 class="sin-margen-sup">Columnas detectadas</h2>
+    <p class="meta">
+      {% for column in columns %}<code>{{ column }}</code>{% if not forloop.last %} {% endif %}{% endfor %}
+    </p>
+    {% if dataset.source_file %}
+      <p class="help sin-margen-inf">
+        Archivo: <a href="{{ dataset.source_file.url }}">{{ dataset.source_file.name }}</a>
+      </p>
+    {% endif %}
+  </div>
+
+  <h2>
+    Vista previa
+    {% if dataset.row_count > preview_limit %}
+      <span class="meta sin-margen-sup" style="font-weight:400">
+        (primeras {{ preview_limit }} de {{ dataset.row_count }})
+      </span>
+    {% endif %}
+  </h2>
+
+  {% if rows %}
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            {% for column in columns %}<th>{{ column }}</th>{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in rows %}
+            <tr>
+              <td class="meta">{{ row.row_number }}</td>
+              {% for column in columns %}
+                <td class="cell">
+                  {% if row.data|dict_get:column is None %}
+                    <span class="null">null</span>
+                  {% else %}
+                    {{ row.data|dict_get:column }}
+                  {% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="card empty">Este dataset no tiene filas.</div>
+  {% endif %}
+{% endblock %}

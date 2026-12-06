@@ -1,0 +1,42 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}Sunfast Logistics{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/sunfast.css' %}">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="{% url 'operacion:listado' %}">
+        <span class="sunfast">Sunfast</span> <span class="logistics">Logistics</span>
+      </a>
+      <nav>
+        <a href="{% url 'operacion:listado' %}">Viajes</a>
+        <a href="{% url 'operacion:importar' %}">Importar</a>
+      </nav>
+      {% if user.perfil %}
+        <span class="rol">{{ user.perfil.nombre }} · {{ user.perfil.get_rol_display }}</span>
+        <form method="post" action="{% url 'operacion:logout' %}" style="margin:0">
+          {% csrf_token %}
+          <button type="submit" class="btn-salir">
+            Salir
+          </button>
+        </form>
+      {% endif %}
+    </div>
+  </header>
+  <main>
+    <div class="wrap">
+      {% if messages %}
+        {% for message in messages %}
+          <div class="msg {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</body>
+</html>

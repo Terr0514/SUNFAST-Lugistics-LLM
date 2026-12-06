@@ -1,0 +1,28 @@
+{% extends "operacion/base.html" %}
+
+{% block title %}Entrar · Sunfast Logistics{% endblock %}
+
+{% block content %}
+  <div class="acceso">
+    <h1>Entrar</h1>
+    <p class="lead">Accede para ver tus viajes.</p>
+
+    {% if form.errors %}
+      <div class="msg error">Usuario o contraseña incorrectos.</div>
+    {% endif %}
+
+    <form class="card" method="post">
+      {% csrf_token %}
+      <div class="campo">
+        <label for="{{ form.username.id_for_label }}">Usuario</label>
+        {{ form.username }}
+      </div>
+      <div class="campo">
+        <label for="{{ form.password.id_for_label }}">Contraseña</label>
+        {{ form.password }}
+      </div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn ancho-completo" type="submit">Entrar</button>
+    </form>
+  </div>
+{% endblock %}

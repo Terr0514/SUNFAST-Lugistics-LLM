@@ -1,0 +1,70 @@
+{% extends "ingest/base.html" %}
+
+{% block title %}Subir archivo · SunfastLLM{% endblock %}
+
+{% block content %}
+  <h1>Subir archivo</h1>
+  <p class="lead">
+    Carga un CSV o un JSON a la base de datos local. Las columnas se detectan
+    solas: no hace falta definir el esquema antes.
+  </p>
+
+  <form class="card" method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+
+    <div>
+      <label for="{{ form.archivo.id_for_label }}">{{ form.archivo.label }}</label>
+      {{ form.archivo }}
+      {% if form.archivo.help_text %}
+        <p class="help">{{ form.archivo.help_text }}</p>
+      {% endif %}
+      {{ form.archivo.errors }}
+    </div>
+
+    <div>
+      <label for="{{ form.nombre.id_for_label }}">{{ form.nombre.label }}</label>
+      {{ form.nombre }}
+      {% if form.nombre.help_text %}
+        <p class="help">{{ form.nombre.help_text }}</p>
+      {% endif %}
+      {{ form.nombre.errors }}
+    </div>
+
+    {% if form.non_field_errors %}
+      <div class="msg error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <button class="btn" type="submit">Cargar archivo</button>
+  </form>
+
+  <div class="card">
+    <h2 class="sin-margen-sup">Qué acepta</h2>
+    <table>
+      <thead>
+        <tr><th>Formato</th><th>Se espera</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><code>.csv</code></td>
+          <td>
+            Primera fila con los nombres de columna. Detecta el separador
+            (coma, punto y coma, tabulador o barra vertical).
+          </td>
+        </tr>
+        <tr>
+          <td><code>.json</code></td>
+          <td>
+            Una lista de objetos, un objeto suelto, o un objeto que envuelva
+            la lista en <code>data</code>, <code>results</code>,
+            <code>items</code>, <code>records</code> o <code>rows</code>.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="help" style="margin-top:1rem">
+      Los valores se guardan con su tipo cuando la conversión es exacta:
+      <code>42</code> queda como número y <code>007</code> como texto, para no
+      perder los ceros a la izquierda. Las celdas vacías se guardan como nulas.
+    </p>
+  </div>
+{% endblock %}

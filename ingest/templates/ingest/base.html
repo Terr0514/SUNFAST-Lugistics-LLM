@@ -1,0 +1,33 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>{% block title %}Sunfast Logistics{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/sunfast.css' %}">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="{% url 'ingest:dataset_list' %}">
+        <span class="sunfast">Sunfast</span> <span class="logistics">Logistics</span>
+      </a>
+      <nav>
+        <a href="{% url 'ingest:dataset_list' %}">Datasets</a>
+        <a href="{% url 'ingest:upload' %}">Subir archivo</a>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div class="wrap">
+      {% if messages %}
+        {% for message in messages %}
+          <div class="msg {{ message.tags }}">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</body>
+</html>

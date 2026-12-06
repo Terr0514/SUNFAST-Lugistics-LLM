@@ -1,0 +1,442 @@
+/* ==========================================================================
+   Sunfast Logistics — tema oscuro
+   --------------------------------------------------------------------------
+   Un único archivo para toda la aplicación: antes el CSS estaba duplicado
+   dentro de las plantillas base de `operacion` e `ingest`.
+
+   Paleta:
+     azul     acciones y marca ("Sunfast")
+     amarillo detalles, acentos y foco ("Logistics")
+     rojo     márgenes por debajo del objetivo
+     verde    confirmaciones
+   ========================================================================== */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+:root {
+  color-scheme: dark;
+
+  /* --- superficies ------------------------------------------------------ */
+  --bg:        #0a1020;
+  --surface:   #121a2c;
+  --surface-2: #1a2438;
+  --border:    #26334d;
+  --border-2:  #33425f;
+
+  /* --- texto ------------------------------------------------------------ */
+  --text:  #e9eef8;
+  --muted: #94a3bd;
+
+  /* --- marca ------------------------------------------------------------ */
+  --sunfast:   #5b9dff;   /* azul    */
+  --logistics: #facc15;   /* amarillo */
+
+  /* --- azul: acción ----------------------------------------------------- */
+  /* #2563eb con texto blanco da ~5.5:1 de contraste (AA). */
+  --blue:       #2563eb;
+  --blue-hover: #1d4ed8;
+  --blue-line:  #3b82f6;
+  --blue-soft:  rgba(37, 99, 235, .16);
+
+  /* --- amarillo: detalles ----------------------------------------------- */
+  --yellow:      #facc15;
+  --yellow-soft: rgba(250, 204, 21, .12);
+  --yellow-line: rgba(250, 204, 21, .32);
+
+  /* --- estados ---------------------------------------------------------- */
+  --ok:   #34d399;  --ok-bg:   rgba(52, 211, 153, .12);  --ok-bd:   rgba(52, 211, 153, .35);
+  --warn: #fbbf24;  --warn-bg: rgba(251, 191, 36, .12);  --warn-bd: rgba(251, 191, 36, .35);
+  --err:  #f87171;  --err-bg:  rgba(248, 113, 113, .12); --err-bd:  rgba(248, 113, 113, .35);
+  --info: #60a5fa;  --info-bg: rgba(96, 165, 250, .12);  --info-bd: rgba(96, 165, 250, .35);
+
+  --radius: 11px;
+  --radius-sm: 7px;
+}
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+/* Foco visible y consistente: amarillo sobre oscuro se ve en cualquier fondo. */
+:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ---------------------------------------------------------------- cabecera */
+
+header.top {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: .9rem 0;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 1.25rem; }
+
+header.top .wrap {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 1.06rem;
+  letter-spacing: -.02em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand .sunfast   { color: var(--sunfast); }
+.brand .logistics { color: var(--logistics); }
+
+header.top nav { display: flex; gap: 1.15rem; flex: 1; align-items: center; }
+header.top nav a {
+  color: var(--muted);
+  text-decoration: none;
+  font-size: .94rem;
+  padding: .15rem 0;
+  border-bottom: 2px solid transparent;
+  transition: color .15s, border-color .15s;
+}
+header.top nav a:hover {
+  color: var(--yellow);
+  border-bottom-color: var(--yellow);
+}
+
+.rol {
+  font-size: .74rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  white-space: nowrap;
+}
+
+/* -------------------------------------------------------------------- main */
+
+main { padding: 2rem 0 4rem; }
+
+h1 { font-size: 1.65rem; letter-spacing: -.025em; margin: 0 0 .4rem; }
+
+h2 {
+  font-size: 1.12rem;
+  margin: 2rem 0 .8rem;
+  letter-spacing: -.01em;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+/* Detalle amarillo: barra junto a cada título de sección. */
+h2::before {
+  content: "";
+  width: 3px;
+  height: 1.05em;
+  background: var(--yellow);
+  border-radius: 2px;
+  flex: none;
+}
+
+/* Dentro de una tarjeta, el primer título no necesita aire arriba. */
+.card > h2:first-child,
+.card > h2:first-of-type { margin-top: 0; }
+
+.sin-margen-sup { margin-top: 0; }
+.sin-margen-inf { margin-bottom: 0; }
+.form-inline { display: inline; }
+.ancho-completo { width: 100%; }
+
+/* Botón de salir: texto plano en la cabecera, sin caja. */
+.btn-salir {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: .74rem;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  transition: color .15s;
+}
+.btn-salir:hover { color: var(--yellow); }
+
+p.lead { color: var(--muted); margin: 0 0 1.5rem; }
+
+a { color: var(--sunfast); }
+a:hover { color: var(--yellow); }
+
+/* ------------------------------------------------------------------- cajas */
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem 1.4rem;
+  margin-bottom: 1.25rem;
+}
+
+.empty { text-align: center; padding: 2.75rem 1rem; color: var(--muted); }
+
+.meta { color: var(--muted); font-size: .9rem; }
+.null { color: var(--muted); font-style: italic; }
+
+/* ----------------------------------------------------------------- avisos */
+
+.msg {
+  border-radius: var(--radius-sm);
+  padding: .7rem 1rem;
+  margin-bottom: .75rem;
+  font-size: .94rem;
+  border: 1px solid;
+}
+.msg.success { background: var(--ok-bg);   border-color: var(--ok-bd);   color: var(--ok); }
+.msg.info    { background: var(--info-bg); border-color: var(--info-bd); color: var(--info); }
+.msg.warning { background: var(--warn-bg); border-color: var(--warn-bd); color: var(--warn); }
+.msg.error   { background: var(--err-bg);  border-color: var(--err-bd);  color: var(--err); }
+
+/* ----------------------------------------------------------------- botones */
+
+/* Azul = acción principal. */
+.btn {
+  display: inline-block;
+  background: var(--blue);
+  color: #fff;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: .6rem 1.1rem;
+  font: inherit;
+  font-weight: 600;
+  font-size: .93rem;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.btn:hover { background: var(--blue-hover); color: #fff; }
+
+.btn.sec {
+  background: transparent;
+  color: var(--sunfast);
+  border-color: var(--blue-line);
+}
+.btn.sec:hover {
+  background: var(--blue-soft);
+  color: var(--yellow);
+  border-color: var(--yellow-line);
+}
+
+.btn.danger {
+  background: transparent;
+  color: var(--err);
+  border-color: var(--err-bd);
+}
+.btn.danger:hover { background: var(--err-bg); color: var(--err); }
+
+/* Barra de acciones */
+.acciones { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; margin-bottom: 1.5rem; }
+
+.barra {
+  display: flex;
+  gap: .6rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+  padding: .8rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.barra .sep { width: 1px; height: 1.6rem; background: var(--border-2); }
+
+/* ------------------------------------------------------------ formularios */
+
+label {
+  display: block;
+  font-weight: 600;
+  font-size: .93rem;
+  margin-bottom: .35rem;
+  color: var(--text);
+}
+
+.help, .helptext {
+  color: var(--muted);
+  font-size: .85rem;
+  margin: .3rem 0 .9rem;
+}
+
+input[type=text],
+input[type=password],
+input[type=file] {
+  width: 100%;
+  padding: .58rem .75rem;
+  font: inherit;
+  font-size: .95rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-sm);
+  transition: border-color .15s;
+}
+input[type=text]:hover,
+input[type=password]:hover,
+input[type=file]:hover { border-color: var(--blue-line); }
+
+input::placeholder { color: #5f6d86; }
+
+input[type=file] { padding: .5rem .6rem; }
+input[type=file]::file-selector-button {
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 600;
+  color: var(--sunfast);
+  background: var(--blue-soft);
+  border: 1px solid var(--blue-line);
+  border-radius: 5px;
+  padding: .35rem .8rem;
+  margin-right: .8rem;
+  cursor: pointer;
+}
+input[type=file]::file-selector-button:hover {
+  color: var(--yellow);
+  border-color: var(--yellow-line);
+  background: var(--yellow-soft);
+}
+
+.errorlist {
+  color: var(--err);
+  font-size: .87rem;
+  margin: .35rem 0 0;
+  padding-left: 1.1rem;
+}
+
+pre {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: .85rem 1rem;
+  overflow-x: auto;
+  font-size: .85rem;
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------------ tablas */
+
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+
+th, td {
+  text-align: left;
+  padding: .55rem .75rem;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+th {
+  font-weight: 600;
+  color: var(--muted);
+  font-size: .76rem;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  /* Detalle amarillo: separador bajo el encabezado. */
+  border-bottom: 1px solid var(--yellow-line);
+  white-space: nowrap;
+}
+
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr { transition: background .12s; }
+tbody tr:hover { background: var(--surface-2); }
+
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.cell { max-width: 22rem; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------------- pills */
+
+.pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: .12rem .62rem;
+  font-size: .74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  background: var(--yellow-soft);
+  color: var(--yellow);
+  border: 1px solid var(--yellow-line);
+  white-space: nowrap;
+}
+.pill.ok   { background: var(--ok-bg);   color: var(--ok);   border-color: var(--ok-bd); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-bd); }
+.pill.err  { background: var(--err-bg);  color: var(--err);  border-color: var(--err-bd); }
+.pill.add  { background: var(--blue-soft); color: var(--sunfast); border-color: var(--blue-line); }
+
+/* -------------------------------------------------------------- datos clave */
+
+.margen-bajo { color: var(--err); font-weight: 600; }
+
+.diff-ant { color: var(--err); text-decoration: line-through; opacity: .8; }
+.diff-nue { color: var(--ok); font-weight: 600; }
+
+dl {
+  display: grid;
+  grid-template-columns: minmax(9rem, auto) 1fr;
+  gap: .55rem 1.5rem;
+  margin: 0;
+}
+dt { color: var(--muted); font-size: .88rem; }
+dd { margin: 0; }
+
+ul.limpia { list-style: none; padding: 0; margin: 0; }
+ul.limpia li {
+  padding: .4rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: .92rem;
+}
+ul.limpia li:last-child { border-bottom: 0; }
+
+code {
+  background: var(--yellow-soft);
+  color: var(--yellow);
+  border: 1px solid var(--yellow-line);
+  padding: .08rem .38rem;
+  border-radius: 4px;
+  font-size: .86em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* ---------------------------------------------------------------- login --- */
+
+.acceso { max-width: 26rem; margin: 3rem auto 0; }
+
+/* Separación entre campos de un formulario. */
+.campo { margin-bottom: 1.1rem; }
+.campo:last-of-type { margin-bottom: 1.35rem; }
+
+/* ------------------------------------------------------------ scrollbars --- */
+
+* { scrollbar-color: var(--border-2) transparent; scrollbar-width: thin; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb {
+  background: var(--border-2);
+  border-radius: 6px;
+  border: 2px solid var(--bg);
+}
+*::-webkit-scrollbar-thumb:hover { background: #41527a; }

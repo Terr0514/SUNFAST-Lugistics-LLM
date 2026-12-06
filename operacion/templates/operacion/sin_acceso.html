@@ -1,0 +1,12 @@
+{% extends "operacion/base.html" %}
+
+{% block title %}Sin acceso · SunfastLLM{% endblock %}
+
+{% block content %}
+  <h1>Sin acceso</h1>
+  <p class="lead">
+    Tu usuario no tiene un perfil asignado, así que no hay datos que mostrar.
+    Pide a quien administra el sistema que te asigne uno.
+  </p>
+  <a class="btn" href="{% url 'operacion:listado' %}">Volver</a>
+{% endblock %}

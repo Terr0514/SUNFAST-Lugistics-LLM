@@ -1,0 +1,148 @@
+{% extends "operacion/base.html" %}
+
+{% block title %}Importar · SunfastLLM{% endblock %}
+
+{% block content %}
+  <h1>{% if analisis %}Revisar cambios{% else %}Añadir o actualizar datos{% endif %}</h1>
+
+  {% if not analisis %}
+    <p class="lead">
+      Descarga los datos, edítalos y vuelve a subirlos. Verás un resumen de
+      los cambios antes de que se apliquen — nada se guarda hasta que
+      confirmes.
+    </p>
+
+    {% if pendiente %}
+      <div class="msg warning">
+        Hay una importación pendiente de <strong>{{ pendiente }}</strong>.
+        <a href="{% url 'operacion:importar' %}">Continuar</a> o
+        <form method="post" action="{% url 'operacion:cancelar_importacion' %}" class="form-inline">
+          {% csrf_token %}<button class="btn danger" type="submit">descartar</button>
+        </form>
+      </div>
+    {% endif %}
+
+    <div class="barra">
+      <span class="meta">Descargar primero:</span>
+      <a class="btn sec" href="{% url 'operacion:descargar' 'json' %}">JSON (completo)</a>
+      <a class="btn sec" href="{% url 'operacion:descargar' 'csv' %}">CSV (Excel)</a>
+      {% if es_equipo %}
+        <a class="btn sec" href="{% url 'operacion:descargar' 'documentos-csv' %}">documentos.csv</a>
+      {% endif %}
+    </div>
+
+    <form class="card" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <label for="archivo">Archivo a subir</label>
+      <input type="file" name="archivo" id="archivo" accept=".csv,.json" required>
+      <p class="help meta">
+        JSON para el ciclo completo (con documentos anidados) · CSV para editar
+        en Excel. Si subes <code>documentos.csv</code>, se enlaza por la
+        columna <code>folio</code>.
+      </p>
+      <button class="btn" type="submit">Analizar archivo</button>
+    </form>
+
+    <div class="card">
+      <h2 class="sin-margen-sup">Cómo borrar un viaje</h2>
+      <p class="meta">
+        Añade la columna <code>_accion</code> y escribe <code>borrar</code> en
+        la fila del viaje que quieras eliminar. Si la columna falta o está
+        vacía, no se borra nada.
+      </p>
+      <pre class="meta">folio,empresa,precio_cliente,_accion
+20418,Agrícola Demo Uno,75000,
+20377,Empaques Demo Dos,39000,borrar</pre>
+    </div>
+  {% else %}
+
+    <p class="lead">
+      Archivo <strong>{{ nombre_archivo }}</strong> ·
+      Nada se ha guardado todavía.
+    </p>
+
+    <div class="barra">
+      {% if resumen.crear %}<span class="pill add">{{ resumen.crear }} por crear</span>{% endif %}
+      {% if resumen.actualizar %}<span class="pill warn">{{ resumen.actualizar }} por actualizar</span>{% endif %}
+      {% if resumen.borrar %}<span class="pill err">{{ resumen.borrar }} por borrar</span>{% endif %}
+      {% if resumen.sin_cambios %}<span class="pill ok">{{ resumen.sin_cambios }} sin cambios</span>{% endif %}
+      {% if resumen.error %}<span class="pill err">{{ resumen.error }} con errores</span>{% endif %}
+    </div>
+
+    {% for aviso in analisis.avisos %}
+      <div class="msg warning">{{ aviso }}</div>
+    {% endfor %}
+
+    {% for cambio in analisis.cambios %}
+      {% if cambio.tipo == "error" %}
+        <div class="msg error">
+          <strong>{{ cambio.folio }}</strong> — {{ cambio.mensaje }}
+        </div>
+      {% elif cambio.tipo != "sin_cambios" %}
+        <div class="card">
+          <h2 class="sin-margen-sup">
+            {% if cambio.tipo == "crear" %}<span class="pill add">nuevo</span>
+            {% elif cambio.tipo == "borrar" %}<span class="pill err">se eliminará</span>
+            {% else %}<span class="pill warn">cambia</span>{% endif %}
+            {{ cambio.folio }}
+          </h2>
+
+          {% if cambio.campos %}
+            <table>
+              <thead><tr><th>Campo</th><th>Antes</th><th>Después</th></tr></thead>
+              <tbody>
+                {% for campo, valores in cambio.campos.items %}
+                  <tr>
+                    <td class="meta">{{ campo }}</td>
+                    <td>
+                      {% if valores.0 is None %}
+                        <span class="null">vacío</span>
+                      {% else %}
+                        <span class="diff-ant">{{ valores.0 }}</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if valores.1 is None %}
+                        <span class="null">vacío</span>
+                      {% else %}
+                        <span class="diff-nue">{{ valores.1 }}</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          {% endif %}
+
+          {% if cambio.documentos %}
+            <p class="meta" style="margin:.75rem 0 0">
+              Documentos nuevos:
+              {% for nombre in cambio.documentos %}<code>{{ nombre }}</code> {% endfor %}
+            </p>
+          {% endif %}
+        </div>
+      {% endif %}
+    {% endfor %}
+
+    {% if resumen.sin_cambios %}
+      <p class="meta">
+        {{ resumen.sin_cambios }} viaje(s) sin ningún cambio.
+      </p>
+    {% endif %}
+
+    <div class="barra">
+      {% if analisis.aplicable %}
+        <form method="post" action="{% url 'operacion:confirmar_importacion' %}">
+          {% csrf_token %}
+          <button class="btn ok" type="submit">Aplicar cambios</button>
+        </form>
+      {% else %}
+        <span class="meta">No hay nada que aplicar.</span>
+      {% endif %}
+      <form method="post" action="{% url 'operacion:cancelar_importacion' %}">
+        {% csrf_token %}
+        <button class="btn sec" type="submit">Cancelar</button>
+      </form>
+    </div>
+  {% endif %}
+{% endblock %}

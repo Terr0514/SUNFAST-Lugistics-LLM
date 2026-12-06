@@ -1,0 +1,88 @@
+{% extends "operacion/base.html" %}
+
+{% block title %}Viajes · SunfastLLM{% endblock %}
+
+{% block content %}
+  <h1>Viajes</h1>
+  <p class="lead">
+    {% if es_equipo %}
+      Todos los viajes, con proveedor y costo.
+    {% else %}
+      Los viajes de tu empresa.
+    {% endif %}
+  </p>
+
+  <div class="barra">
+    <a class="btn" href="{% url 'operacion:importar' %}">Añadir / actualizar</a>
+    <span class="sep"></span>
+    <span class="meta">Descargar:</span>
+    <a class="btn sec" href="{% url 'operacion:descargar' 'json' %}">JSON</a>
+    <a class="btn sec" href="{% url 'operacion:descargar' 'csv' %}">CSV</a>
+    {% if es_equipo %}
+      <a class="btn sec" href="{% url 'operacion:descargar' 'documentos-csv' %}">documentos.csv</a>
+    {% endif %}
+  </div>
+
+  {% if viajes %}
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Folio</th>
+            {% if es_equipo %}<th>Empresa</th>{% endif %}
+            <th>Ruta</th>
+            <th>Equipo</th>
+            <th>Estado</th>
+            <th>Carga</th>
+            <th>Precio</th>
+            {% if es_equipo %}<th>Margen</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for v in viajes %}
+            <tr>
+              <td><a href="{% url 'operacion:detalle' v.folio %}">{{ v.folio }}</a></td>
+              {# La columna Empresa solo aplica al equipo: un cliente ve una sola. #}
+              {% if es_equipo %}<td>{{ v.empresa.nombre }}</td>{% endif %}
+              <td>{{ v.origen }} → {{ v.destino }}</td>
+              <td>{{ v.get_equipo_display }}</td>
+              <td><span class="pill">{{ v.get_estado_display }}</span></td>
+              <td class="meta">{{ v.fecha_carga|date:"d/m/Y" }}</td>
+              <td class="num">${{ v.precio_cliente|floatformat:0 }}</td>
+              {% if es_equipo %}
+                <td class="num">
+                  {% if v.margen is not None %}
+                    <span class="{% if v.bajo_margen %}margen-bajo{% endif %}">
+                      {{ v.margen_pct }}%
+                    </span>
+                  {% else %}
+                    <span class="null">—</span>
+                  {% endif %}
+                </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="card empty">
+      <p>No hay viajes que mostrar.</p>
+      <a class="btn" href="{% url 'operacion:importar' %}">Importar datos</a>
+    </div>
+  {% endif %}
+
+  {% if es_equipo and rutas_sin_tarifa %}
+    <div class="card">
+      <h2 class="sin-margen-sup">Rutas sin tarifa en el catálogo</h2>
+      <ul class="limpia">
+        {% for origen, destino, equipo in rutas_sin_tarifa %}
+          <li>{{ origen }} → {{ destino }} <span class="pill warn">{{ equipo }}</span></li>
+        {% endfor %}
+      </ul>
+      <p class="help meta sin-margen-inf">
+        Estos viajes no se pueden conciliar contra ninguna cotización de proveedor.
+      </p>
+    </div>
+  {% endif %}
+{% endblock %}

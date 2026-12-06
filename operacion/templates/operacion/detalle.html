@@ -1,0 +1,93 @@
+{% extends "operacion/base.html" %}
+
+{% block title %}Viaje {{ viaje.folio }} · SunfastLLM{% endblock %}
+
+{% block content %}
+  <p class="meta"><a href="{% url 'operacion:listado' %}">← Viajes</a></p>
+  <h1>Viaje {{ viaje.folio }}</h1>
+  <p class="lead">
+    <span class="pill">{{ viaje.get_estado_display }}</span>
+    {{ viaje.origen }} → {{ viaje.destino }}
+    · {{ viaje.get_equipo_display }}
+  </p>
+
+  <div class="card">
+    <h2 class="sin-margen-sup">Datos del servicio</h2>
+    <dl>
+      <dt>Empresa</dt><dd>{{ viaje.empresa.nombre }}</dd>
+      <dt>Producto</dt><dd>{{ viaje.producto }}</dd>
+      <dt>Fecha de carga</dt><dd>{{ viaje.fecha_carga|date:"d/m/Y" }}</dd>
+      <dt>Fecha de entrega</dt>
+      <dd>{% if viaje.fecha_entrega %}{{ viaje.fecha_entrega|date:"d/m/Y" }}{% else %}<span class="null">sin definir</span>{% endif %}</dd>
+      <dt>Unidad</dt>
+      <dd>{% if viaje.unidad %}{{ viaje.unidad }}{% else %}<span class="null">sin asignar</span>{% endif %}</dd>
+      <dt>Operador</dt>
+      <dd>{% if viaje.operador %}{{ viaje.operador }}{% else %}<span class="null">sin asignar</span>{% endif %}</dd>
+      <dt>GPS</dt>
+      <dd>{% if viaje.gps_url %}<a href="{{ viaje.gps_url }}">{{ viaje.gps_url }}</a>{% else %}<span class="null">no disponible</span>{% endif %}</dd>
+      <dt>Factura</dt>
+      <dd>{% if viaje.factura %}{{ viaje.factura }}{% else %}<span class="null">sin facturar</span>{% endif %}</dd>
+      <dt>Precio al cliente</dt><dd><strong>${{ viaje.precio_cliente|floatformat:2 }}</strong></dd>
+    </dl>
+  </div>
+
+  {% if es_equipo %}
+    <div class="card">
+      <h2 class="sin-margen-sup">
+        Información interna
+        <span class="pill err">no visible al cliente</span>
+      </h2>
+      <dl>
+        <dt>Proveedor</dt>
+        <dd>{% if viaje.proveedor %}{{ viaje.proveedor.nombre }}{% else %}<span class="null">sin asignar</span>{% endif %}</dd>
+        <dt>Costo del proveedor</dt>
+        <dd>{% if viaje.costo_proveedor %}${{ viaje.costo_proveedor|floatformat:2 }}{% else %}<span class="null">sin registrar</span>{% endif %}</dd>
+        <dt>Utilidad</dt>
+        <dd>{% if viaje.utilidad is not None %}${{ viaje.utilidad|floatformat:2 }}{% else %}<span class="null">no calculable</span>{% endif %}</dd>
+        <dt>Margen</dt>
+        <dd>
+          {% if viaje.margen is not None %}
+            <span class="{% if viaje.bajo_margen %}margen-bajo{% endif %}">
+              {{ viaje.margen_pct }}%
+            </span>
+            {% if viaje.bajo_margen %}
+              <span class="pill err">por debajo del objetivo</span>
+            {% endif %}
+          {% else %}
+            <span class="null">no calculable</span>
+          {% endif %}
+        </dd>
+      </dl>
+    </div>
+  {% endif %}
+
+  <h2>Documentos</h2>
+  {% if viaje.documentos.all %}
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Nombre</th><th>Visible al cliente</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for doc in viaje.documentos.all %}
+            {% if es_equipo or not doc.interno %}
+              <tr>
+                <td>{{ doc.nombre }}</td>
+                <td>
+                  {% if doc.interno %}
+                    <span class="pill err">interno</span>
+                  {% else %}
+                    <span class="pill ok">sí</span>
+                  {% endif %}
+                </td>
+                <td><a href="{{ doc.url }}" class="meta">abrir ↗</a></td>
+              </tr>
+            {% endif %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="card empty">Sin documentos.</div>
+  {% endif %}
+{% endblock %}

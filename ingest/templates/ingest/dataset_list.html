@@ -1,0 +1,42 @@
+{% extends "ingest/base.html" %}
+
+{% block title %}Datasets · SunfastLLM{% endblock %}
+
+{% block content %}
+  <h1>Datasets</h1>
+  <p class="lead">Archivos cargados en la base de datos local.</p>
+
+  {% if datasets %}
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Tipo</th>
+            <th>Filas</th>
+            <th>Columnas</th>
+            <th>Subido</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ds in datasets %}
+            <tr>
+              <td>
+                <a href="{% url 'ingest:dataset_detail' ds.pk %}">{{ ds.name }}</a>
+              </td>
+              <td><span class="pill">{{ ds.file_type }}</span></td>
+              <td>{{ ds.row_count }}</td>
+              <td>{{ ds.columns|length }}</td>
+              <td class="meta">{{ ds.created_at|date:"d/m/Y H:i" }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="card empty">
+      <p>Todavía no hay datasets.</p>
+      <a class="btn" href="{% url 'ingest:upload' %}">Subir el primero</a>
+    </div>
+  {% endif %}
+{% endblock %}
