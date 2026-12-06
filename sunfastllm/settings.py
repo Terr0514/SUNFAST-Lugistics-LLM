@@ -216,6 +216,32 @@ STATIC_URL = 'static/'
 # Hojas de estilo compartidas por todas las apps.
 STATICFILES_DIRS = [BASE_DIR / 'static']
 
+# Destino de `collectstatic`, que Render ejecuta durante el build. Sin esto
+# el comando falla y el despliegue se cae antes de arrancar.
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+# En producción los estáticos los sirve WhiteNoise desde el propio Django.
+# Con DEBUG apagado, Django no sirve archivos estáticos por su cuenta.
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        'BACKEND': (
+            'django.contrib.staticfiles.storage.StaticFilesStorage'
+            if DEBUG
+            else 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+        ),
+    },
+}
+
+# WhiteNoise solo en producción: en desarrollo Django sirve los estáticos por
+# su cuenta, y el paquete está en el extra `produccion`, así que en un entorno
+# de desarrollo no está instalado.
+if not DEBUG:
+    MIDDLEWARE.insert(
+        1,  # justo después de SecurityMiddleware
+        'whitenoise.middleware.WhiteNoiseMiddleware',
+    )
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration

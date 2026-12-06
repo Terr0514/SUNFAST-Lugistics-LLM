@@ -20,6 +20,16 @@ services:
     plan: free
     region: oregon
     branch: main
+    # requirements.txt se genera con:
+    #   uv export --quiet --no-hashes --no-emit-project \
+    #             --format requirements-txt --extra produccion > requirements.txt
+    #
+    # El `--extra produccion` es imprescindible: sin él, uv export deja fuera
+    # psycopg, gunicorn y whitenoise, que están declarados como opcionales.
+    # Sin psycopg, Django no puede conectar con Postgres.
+    # El `--quiet` también importa: sin él, uv escribe "Resolved N packages"
+    # en la salida y esa línea acaba dentro del archivo, rompiendo el pip
+    # install al intentar leerla como si fuera un paquete.
     buildCommand: |
       pip install --upgrade pip
       pip install -r requirements.txt
