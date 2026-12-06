@@ -35,3 +35,9 @@ db.sqlite3-journal
 
 # Sesión del MCP (nunca se versiona: contiene un token)
 .sunfast/
+
+# Binarios descargados (cloudflared)
+/bin/
+
+# Credenciales y configuración de Cloudflare
+.cloudflared/

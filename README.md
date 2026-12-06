@@ -204,6 +204,95 @@ El token además:
 no debería poder destruir datos; para eso están la web y el comando de
 importación, donde tú ves el diff antes.
 
+### Conectar con Claude.ai (servidor remoto)
+
+Claude.ai **no puede** conectarse a un servidor local: conecta desde su nube
+(IPs `160.79.104.0/21`) y exige HTTPS público en el puerto **443**. Hace falta
+un túnel.
+
+El modo remoto vive en `mcp_sunfast/server_http.py` y usa **Streamable HTTP**
+con autenticación por cabecera `Authorization: Bearer`. Cada usuario tiene su
+propio token, así que el aislamiento por rol se mantiene igual que en local.
+
+#### 1. Crear un token para el usuario
+
+```sh
+uv run python manage.py mcp_tokens crear \
+    --usuario ops@equipo.example \
+    --etiqueta "Claude.ai de Operaciones"
+```
+
+Imprime el token **una sola vez** (`sfk_...`). Se guarda solo su hash: si se
+pierde, hay que crear otro. Otros comandos:
+
+```sh
+uv run python manage.py mcp_tokens listar      # ver tokens y su último uso
+uv run python manage.py mcp_tokens revocar 4   # cortar el acceso al instante
+```
+
+#### 2. Levantar el servidor y el túnel
+
+`cloudflared` ya está en `bin/cloudflared` (binario oficial de Cloudflare,
+Team ID `68WVV388M8`). La primera vez hay que autenticarlo — **esto requiere
+tu navegador**:
+
+```sh
+./bin/cloudflared tunnel login
+```
+
+Para una prueba rápida, un túnel temporal (la URL cambia en cada arranque):
+
+```sh
+# terminal 1: el servidor
+uv run python -m mcp_sunfast.servir_http 8080
+
+# terminal 2: el túnel
+./bin/cloudflared tunnel --url http://127.0.0.1:8080
+```
+
+Para una URL fija, crear el túnel con nombre una vez:
+
+```sh
+./bin/cloudflared tunnel login
+./bin/cloudflared tunnel create sunfast
+./bin/cloudflared tunnel route dns sunfast mcp.tudominio.com
+
+# luego, cada vez:
+uv run python -m mcp_sunfast.servir_http 8080 &
+./bin/cloudflared tunnel run --url http://127.0.0.1:8080 sunfast
+```
+
+> **Aviso.** Mientras el túnel esté arriba, el servidor es accesible desde
+> internet. La única protección es el token. Ciérralo con Ctrl-C al terminar,
+> y revoca el token si sospechas que se filtró.
+
+#### 3. Añadirlo en Claude.ai
+
+En **Ajustes → Conectores → Añadir conector personalizado**, con la URL del
+túnel más `/mcp`:
+
+```
+https://mcp.tudominio.com/mcp
+```
+
+Como método de acceso, elige **API key** (Claude lo llama *token estático*) y
+pega el `sfk_...`. Disponible en todos los planes; los usuarios del plan Free
+tienen un límite de un conector.
+
+Se activa por conversación con el botón **+** → **Conectores**.
+
+#### Comprobar que responde
+
+```sh
+curl https://mcp.tudominio.com/mcp \
+  -H "Authorization: Bearer sfk_..." \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+Sin el token, la respuesta debe ser **401**. La ruta `/salud` no exige
+autenticación y no devuelve datos.
+
 ### Aislamiento por rol
 
 El MCP aplica la **misma** barrera que la web: `Viaje.objects.visible_para()`.

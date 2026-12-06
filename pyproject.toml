@@ -1,9 +1,27 @@
 [project]
 name = "sunfastllm"
 version = "0.1.0"
-description = "SunfastLLM — aplicación Django"
+description = "SunfastLLM — aplicación Django con servidor MCP"
 readme = "README.md"
 requires-python = ">=3.13"
+
+# Dependencias reales del proyecto. El servidor MCP las necesita todas: `mcp`
+# trae el SDK y Starlette, `uvicorn` sirve la app ASGI y `asgiref` es lo que
+# permite llamar al ORM desde el middleware async.
 dependencies = [
     "django>=6.1.4",
+    "mcp>=2.3.0",
+    "starlette>=1.10.0",
+    "uvicorn>=0.55.0",
+    "asgiref>=3.13.0",
+    "httpx2>=2.18.0",
+]
+
+[project.optional-dependencies]
+# Para desplegar: Postgres gestionado en lugar de SQLite, y el servidor de
+# producción. SQLite sobre un disco efímero pierde los datos al reiniciar.
+produccion = [
+    "gunicorn>=23.0.0",
+    "psycopg[binary]>=3.2.0",
+    "whitenoise>=6.8.0",
 ]

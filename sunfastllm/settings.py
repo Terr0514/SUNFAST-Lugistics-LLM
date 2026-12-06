@@ -22,13 +22,49 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-@pu0%q_dgdd57klx(8z@&i&0(!09xp#-rp%)scnb*^y465^+6!'
+# SECRET_KEY se lee del entorno. En desarrollo, si no está definida, se usa
+# la de ejemplo para no romper el flujo local — pero en producción es
+# obligatoria: además de firmar las sesiones, firma los tokens del MCP.
+SECRET_KEY = os.environ.get(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-@pu0%q_dgdd57klx(8z@&i&0(!09xp#-rp%)scnb*^y465^+6!',
+)
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+# DEBUG se activa con la variable de entorno. Por defecto: activo en local,
+# apagado si se define DJANGO_DEBUG con cualquier valor salvo '1'/'true'.
+DEBUG = os.environ.get('DJANGO_DEBUG', '1').lower() in ('1', 'true', 'yes', 'on')
 
+# Hosts permitidos. Se añaden los del entorno (separados por comas) para que
+# un despliegue pueda inyectar su dominio sin tocar el código.
 ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]']
+ALLOWED_HOSTS += [
+    h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',') if h.strip()
+]
+
+# Orígenes de confianza para CSRF (necesario si el dominio usa HTTPS).
+CSRF_TRUSTED_ORIGINS = [
+    o.strip()
+    for o in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
+    if o.strip()
+]
+
+if not DEBUG:
+    # Aviso temprano: con DEBUG apagado y la clave por defecto, cualquiera
+    # podría falsificar tokens del MCP.
+    if SECRET_KEY.startswith('django-insecure-'):
+        import warnings
+
+        warnings.warn(
+            "DJANGO_DEBUG está apagado pero DJANGO_SECRET_KEY no está definida. "
+            "Define una clave propia antes de exponer esto.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+
+    SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL', '1') == '1'
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 
 # Application definition
@@ -91,12 +127,34 @@ WSGI_APPLICATION = 'sunfastllm.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+# Base de datos: Postgres si hay DATABASE_URL (lo que dan los servicios de
+# hosting), SQLite en local. SQLite sobre un disco efímero pierde todo al
+# reiniciar, así que en producción hace falta Postgres.
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
+
+if DATABASE_URL:
+    import urllib.parse as _url
+
+    _u = _url.urlparse(DATABASE_URL)
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': _u.path.lstrip('/'),
+            'USER': _u.username or '',
+            'PASSWORD': _u.password or '',
+            'HOST': _u.hostname or '',
+            'PORT': str(_u.port or ''),
+            'CONN_MAX_AGE': 600,
+            'OPTIONS': {'sslmode': os.environ.get('DJANGO_DB_SSLMODE', 'require')},
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
